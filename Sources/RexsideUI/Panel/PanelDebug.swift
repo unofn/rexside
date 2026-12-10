@@ -3,7 +3,7 @@ import RexsideCore
 
 /// Dev-only commands for the panel's own parts (see `DebugCommands`, `scripts/rexsidectl`):
 ///
-/// - `hover-card`: `{"index": 0}`, `{"tab": "<window id>"}` or `{"title": "迁移数据库"}` picks a tab, `"row": [x, y, w, h]`
+/// - `hover-card`: `{"index": 0}`, `{"tab": "<window id>"}` or `{"title": "Migrate the database"}` picks a tab, `"row": [x, y, w, h]`
 ///   the row's frame in the panel (top-left origin, default `[8, 100, 284, 44]`); `{"clear": true}` takes it away.
 /// - `panel-keyboard`: `{"on": true}` / `{"on": false}`, what the sidebar's inline rename calls.
 /// - `panel-visible`: `{"on": false}` hides the panel like another app coming to the front; `{"on": true}` shows it.

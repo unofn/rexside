@@ -17,7 +17,7 @@ struct SettingsView: View {
                 }
             }
             Section(L("Sidebar", zh: "侧栏")) {
-                Picker(L("Attach to Rex window's", zh: "贴在 Rex 窗口的"), selection: $store.settings.panelSide) {
+                Picker(L("Side of the Rex window", zh: "贴在 Rex 窗口的"), selection: $store.settings.panelSide) {
                     Text(L("Right", zh: "右边")).tag(PanelSide.right)
                     Text(L("Left", zh: "左边")).tag(PanelSide.left)
                 }
