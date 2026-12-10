@@ -532,7 +532,7 @@ struct TabMenu: View {
         let unread = model.isUnread(tab)
         let place = model.position(of: tab)
         let muted = model.isMuted(tab)
-        Button(L("Rename Tab", zh: "重命名标签页…")) { model.beginRename(.tab(tab.id), current: tab.title) }
+        Button(L("Rename Tab…", zh: "重命名标签页…")) { model.beginRename(.tab(tab.id), current: tab.title) }
         Button(muted ? L("Unmute Tab", zh: "取消静音") : L("Mute Tab", zh: "静音")) { model.run(.setMuted(tab.id, !muted)) }
         Button(unread ? L("Mark as Read", zh: "标记为已读") : L("Mark as Unread", zh: "标记为未读")) { model.run(.setUnread(tab.id, !unread)) }
         Divider()
@@ -555,7 +555,7 @@ struct SessionMenu: View {
     var body: some View {
         Button(L("New Tab in Session", zh: "新建标签页")) { model.newTab(in: session) }
         Divider()
-        Button(L("Rename Session", zh: "重命名会话…")) { model.beginRename(.session(session), current: label) }
+        Button(L("Rename Session…", zh: "重命名会话…")) { model.beginRename(.session(session), current: label) }
         Button(L("Close Session", zh: "关闭会话…")) { model.requestCloseSession(session) }
         Divider()
         Button(L("New Session", zh: "新建会话")) { model.newSession() }
