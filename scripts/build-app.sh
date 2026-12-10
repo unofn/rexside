@@ -5,6 +5,8 @@
 #   scripts/build-app.sh            # debug build
 #   scripts/build-app.sh release    # release build
 #   REXSIDE_APP=/abs/X.app scripts/build-app.sh   # somewhere else (keeps a running build/Rexside.app intact)
+#     Running that copy registers the same bundle id a second time with LaunchServices; afterwards
+#     `lsregister -u` it and delete it (two registrations once left PR notifications without an icon).
 #
 # The signing keychain lives in the MAIN checkout's .scratch/signing (gitignored), so worktrees find it
 # through `git rev-parse --git-common-dir` instead of their own .scratch.
