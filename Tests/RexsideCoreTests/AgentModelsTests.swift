@@ -28,7 +28,7 @@ import Testing
 
     @Test func labelsInBothLanguages() {
         #expect(AgentState.blocked.label == "Blocked" && AgentState.error.label == "Failed")
-        #expect(BlockedKind.question.label == "Needs your answer")
+        #expect(BlockedKind.question.label == "Waiting for an answer")
         #expect(ServiceError.notFound("Rex.app").description == "Can't find Rex.app")
         Localization.$override.withValue(.zhHans) {
             #expect(AgentState.allCases.map(\.label) == ["空闲", "工作中", "完成", "等你", "出错"])

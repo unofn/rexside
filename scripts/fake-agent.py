@@ -19,7 +19,7 @@ Modes:
       prints a reply and reports done. A submission starting with "/block <msg>" reports blocked
       (kind question, that msg) instead, until the next submission.
 
-Common options: --app NAME (default fake-agent), --msg TEXT (blocked message),
+Common options: --app NAME (default fake-agent), --msg TEXT (blocked message; in a one-state script, that state's),
   --flood N (first print N lines of CJK text, ~60 bytes each, then the line "TAIL-END 最后一行 N"),
   --title TEXT (first set the terminal's title to TEXT with OSC 2, as claude and codex do).
 """
@@ -73,7 +73,8 @@ def run_state(state, seconds, args, step):
         state, kind = state.split("/", 1)
     if state == "blocked" and not kind:
         kind = "permission"
-    msg = args.msg if (args.msg and state == "blocked") else MESSAGES.get(state) or None
+    own = args.msg and (state == "blocked" or getattr(args, "single", False))
+    msg = args.msg if own else MESSAGES.get(state) or None
     report(state, args.app, kind=kind, msg=msg)
     say(f"[{step}] {state}: {msg or ''}".rstrip())
     if seconds is None:
@@ -97,6 +98,7 @@ def cycle(args):
 
 def script(args):
     parts = [p for p in args.states.split(",") if p]
+    args.single = len(parts) == 1
     for i, p in enumerate(parts):
         name, _, secs = p.partition(":")
         last = i == len(parts) - 1

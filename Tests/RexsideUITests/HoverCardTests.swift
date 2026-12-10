@@ -106,7 +106,7 @@ import RexsideCore
     @Test func blockedShowsWhy() {
         let a = agent("b1", .blocked, title: "迁移数据库", kind: .permission, msg: "要运行数据库迁移吗？")
         #expect(HoverCardContent(tab: tab([a]), terminals: [:], home: home).programs.first?.message
-            == "Needs your permission: 要运行数据库迁移吗？")
+            == "Waiting for permission: 要运行数据库迁移吗？")
         let bare = agent("b1", .blocked, title: "迁移数据库")
         #expect(HoverCardContent(tab: tab([bare]), terminals: [:], home: home).programs.first?.message == "Waiting for you")
         Localization.$override.withValue(.zhHans) {

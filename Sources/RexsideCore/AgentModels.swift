@@ -38,9 +38,9 @@ public enum BlockedKind: String, Sendable, Codable, Hashable {
 
     public var label: String {
         switch self {
-        case .permission: L("Needs your permission", zh: "要授权")
-        case .question: L("Needs your answer", zh: "要回答")
-        case .auth: L("Needs login", zh: "要登录")
+        case .permission: L("Waiting for permission", zh: "要授权")
+        case .question: L("Waiting for an answer", zh: "要回答")
+        case .auth: L("Waiting for a password", zh: "要登录")
         }
     }
 }

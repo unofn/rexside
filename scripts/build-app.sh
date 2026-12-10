@@ -4,6 +4,7 @@
 #
 #   scripts/build-app.sh            # debug build
 #   scripts/build-app.sh release    # release build
+#   REXSIDE_APP=/abs/X.app scripts/build-app.sh   # somewhere else (keeps a running build/Rexside.app intact)
 #
 # The signing keychain lives in the MAIN checkout's .scratch/signing (gitignored), so worktrees find it
 # through `git rev-parse --git-common-dir` instead of their own .scratch.
@@ -19,7 +20,7 @@ IDENTITY="rexside dev"
 swift build -c "$CONFIG" --product rexside
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/rexside"
 
-APP="$ROOT/build/Rexside.app"
+APP="${REXSIDE_APP:-$ROOT/build/Rexside.app}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/rexside"
