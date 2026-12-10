@@ -1,0 +1,32 @@
+#!/bin/sh
+# Send a debug command to running dev instances of rexside (REXSIDE_DEBUG=1).
+#
+#   scripts/rexsidectl <instance> snapshot [dir] [name]   # PNGs of visible windows and the side panel (default .scratch/shots)
+#   scripts/rexsidectl <instance> '{"cmd":"...", ...}'    # any registered command as raw JSON
+#
+# <instance> is REXSIDE_INSTANCE of the target (dev-run.sh sets it to the server name).
+set -eu
+cd "$(dirname "$0")/.."
+INSTANCE="${1:?instance}"
+CMD="${2:?command}"
+case "$CMD" in
+  snapshot)
+    DIR="${3:-$PWD/.scratch/shots}"
+    NAME="${4:-rexside}"
+    JSON="{\"cmd\":\"snapshot\",\"dir\":\"$DIR\",\"name\":\"$NAME\",\"to\":\"$INSTANCE\"}"
+    ;;
+  \{*)
+    JSON="$(printf '%s' "$CMD" | /usr/bin/python3 -c 'import json,sys; d=json.load(sys.stdin); d["to"]=sys.argv[1]; print(json.dumps(d, ensure_ascii=False))' "$INSTANCE")"
+    ;;
+  *)
+    JSON="{\"cmd\":\"$CMD\",\"to\":\"$INSTANCE\"}"
+    ;;
+esac
+/usr/bin/osascript -l JavaScript - "$JSON" <<'EOF'
+ObjC.import('Foundation');
+function run(argv) {
+  $.NSDistributedNotificationCenter.defaultCenter
+    .postNotificationNameObjectUserInfoDeliverImmediately('dev.usefn.rexside.debug', argv[0], $(), true);
+  return '';
+}
+EOF
