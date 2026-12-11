@@ -73,7 +73,7 @@
 - **程序状态**：程序通过 OSC 7501 上报，文档是 `build/program-status.md`。
   - 状态有 `idle`、`working`、`done`、`blocked`、`error` 五种，`blocked` 会带 `kind` 和 `msg`（base64 编码）。
   - 例子：`printf '\e]7501;state=%s:msg=%s\e\\' blocked "$(printf '%s' 需要确认 | base64)"`。
-  - Rex.app 目前只在会话选择器和 tab 标题上显示状态。文档里没提到 Rex 会为状态发系统通知。
+  - Rex.app 目前只在会话选择器和 tab 标题上显示状态。文档里没提到 Rex 会为状态发系统通知，但实测会为等你、完成、出错发（见 decisions 3b）。
 - **读取状态**
   - API 里有 block 方法 `com.superlogical.terminal.program_status` 和 `program_resume_records`，用 `rex api call help.all` 能查到。
   - Lua 事件里有 `terminal.program_status_changed`。
@@ -95,7 +95,7 @@
   - **跳到指定 pane**：先调 `session.focus_block`（服务端 API）把那个 block 设成焦点，再 `rex -C <Rex.app 客户端> do session.select session_id=… window_id=…`。Rex.app 会切到那个会话和 tab，之后发给 Rex 的按键进入这个 pane。
   - **到前台**：`session.select` 不会把 Rex 调到前台，工作台要自己激活它（`NSRunningApplication.activate()`）。
   - **建会话不切画面**：用 `rex new` 建会话不会让 Rex.app 切过去，但 Rex.app 的会话列表里会多出这个会话。
-  - **Rex 侧栏位置**：Rex.app 自己的会话侧栏在窗口左边，所以工作台默认放右边。
+  - **Rex 侧栏位置**：Rex.app 自己的会话侧栏在窗口左边，所以工作台起初默认放右边。后来用户关掉 Rex 的侧栏、由 rexside 代替，默认就改成了左边（2026-12-09，见「形态」里的「位置」）。
   - **面板配置**：用 `NSPanel`，样式 `[.nonactivatingPanel, .borderless]`，`canBecomeKey` 平时返回 `false`（行内改名时例外，见上面「不抢键盘」），`collectionBehavior` 设为 `[.canJoinAllSpaces, .fullScreenAuxiliary]`，app 用 `LSUIElement`（accessory）。这样点面板上的按钮，Rex 留在前台并保持键盘焦点；Rex 全屏时面板也能显示在全屏画面上（用户确认过）。`canBecomeKey` 如果返回 `true`，点 SwiftUI 按钮会让面板接管键盘。
   - **窗口跟随（用户选定做法 C：面板跟着鼠标走）**：
     - **背景**：跨进程没有办法把面板挂成 Rex 窗口的子窗口，只能自己跟。

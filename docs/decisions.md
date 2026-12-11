@@ -93,7 +93,8 @@ rexside 只做 Rex 做不到的事，Rex 能做的就不做。按这条，用户
 - **名字和 Rex.app 一样**：自己改过的标签页名 > 程序设的终端标题（不是 shell 设的，去掉开头的转圈字符）> 状态里的 title 或程序名（`Agent.displayTitle`、`RexNaming`）。默认标签页名是 `Window ` 加 window ID 最后 8 位，不算自己改过的。
 - **动画**：工作中是转圈的弧，等你是往外扩散的点（都用 `TimelineView` 按显示时钟画，父视图的动画影响不到），状态切换时图标缩放淡入；行的增删和挪动用 `.snappy` 弹簧，等待时长数字滚动，悬停高亮淡入淡出。系统开了「减少动态效果」时不转不闪。
 - **没有全局快捷键**：先是用户不要 ⌃⌥⌘J、改成默认不设，后来按 1a 整个删了。
-- **agent 的通知不发（用户定的；PR 的通知见 8）**：agent 等你、完成时 Rex.app 自己会弹系统通知（真 Rex.app 上实测：「verify-agent - Waiting for an answer」和完成各一条），rexside 再发就是一件事两个横幅。用户的决定：重复的通知不应该有，也不给选项，所以 rexside 不发任何通知，相关代码（通知策略、通知控制器、通知设置、agent 自己 OSC 9/777 的跟踪、`REXSIDE_NO_NOTIFY`）都删了，也不再请求通知权限。怎么提醒在 Rex.app 的设置里调。Rex.app 没有的通知（出错它会不会弹还没确认，以及只有 rexside 知道的事件）和用户讨论后再做（后来定了 PR 事件，见 8）。
+- **agent 的通知不发（用户定的；PR 的通知见 8）**：agent 等你、完成时 Rex.app 自己会弹系统通知（真 Rex.app 上实测：「verify-agent - Waiting for an answer」和完成各一条），rexside 再发就是一件事两个横幅。用户的决定：重复的通知不应该有，也不给选项，所以 rexside 不发任何通知，相关代码（通知策略、通知控制器、通知设置、agent 自己 OSC 9/777 的跟踪、`REXSIDE_NO_NOTIFY`）都删了，也不再请求通知权限。怎么提醒在 Rex.app 的设置里调。agent 出错时 Rex.app 也会发通知。这是 2026-12-11 从系统日志查到的：用户平时用的 agent 出错过两次，Rex 每次都提交了通知请求，系统也收下了，但横幅上写了什么没看到。所以 rexside 也不补出错通知。只有 rexside 知道的事件，和用户讨论后再做（后来定了 PR 事件，见 8）。
+  - 查 Rex 发过哪些通知，不用截屏：`/usr/bin/log show --last 1d --predicate 'process == "Rex" AND eventMessage CONTAINS "program activity notification"'`。每行的通知 id 末尾是状态（done、blocked、error）。同一时刻 Rex 还有一行 `Added notification request: [ hasError: 0 …]`，说明系统收下了。在 zsh 里要写全路径，因为 `log` 是 zsh 的内建命令。
 - **调试命令**（`REXSIDE_DEBUG=1`，按实例名寻址）：`snapshot`（也画隐藏着的侧栏）、`settings`、`panel-frame`、`appearance`、`close`、`quit`。`review` 那几条随审查窗口删了（见 2）。
 - **假服务**：app 里的 `REXSIDE_FAKES` 随新建任务一起删了；测试里的假 `RexControlling`、`DiffProviding`（`Tests/RexsideUITests/Fakes.swift`）只给审查窗口用，随它删了。
 
@@ -235,7 +236,7 @@ agent 的等你、完成由 Rex.app 通知，rexside 不重复；rexside 只为 
   - 验证：无界面实例上用调试命令拖、放（同会话换位、拖进别的会话、拖空会话、拖会话），看过 Rex 的顺序和拖拽状态的时间线；真鼠标没试，Rex.app 自己的拖拽也没对照过（里面有 `InsertionIndicatorView`、`SessionDragLiftView`、`TabDragHoverSuppression` 这些部件）。
 - **右键菜单只放必要的**（用户 2026-12-09）：点一下就能做的不再放进菜单。仓库和 worktree 行去掉了悬停时浮出的「…」（右键就是同一个菜单），菜单里去掉「跳到这里的 agent」（当时点行就是；后来仓库区不再跳转，见 3b）和「打开 PR」（点 PR 号就是），只剩「在应用中打开」「审查改动」（后来取消，见 2；现在只剩「在应用中打开」）。点仓库行就是展开 / 收起它的 worktree，收起时的「+N」只是个数；主 checkout 的 PR 号也画在仓库行上，点了打开。（中间一度把「跳到这里的 agent」放回仓库行菜单，随即按 3b 的分工去掉了。）标签页菜单去掉「跳到这里」。
 - **调试命令里的写操作**（`tabs` 的 `commit`、`close`、`confirmClose`、`reopen`、`move`、`newTab`、`newSession`、`drop`）只对独立服务器上的实例生效，连着用户服务器时拒绝并记日志（live 实例上验过）。
-- **悬停提示改成浮层**：真机上证实，Rex 在前台时系统的悬停提示不显示（rexside 不是前台 app），所以名字以外的信息（最后说的话、目录、PR）放进像 Rex 那样的悬停详情浮层。之后给面板设了 `allowsToolTipsWhenApplicationIsInactive`（AppKit 默认只给前台 app 显示提示），⊕ 的「新建标签页」和仓库行的路径等提示在 Rex 在前台时应该也能出来；还没在真屏幕上看过。
+- **悬停提示改成浮层**：真机上证实，Rex 在前台时系统的悬停提示不显示（rexside 不是前台 app），所以名字以外的信息（最后说的话、目录、PR）放进像 Rex 那样的悬停详情浮层。之后给面板设了 `allowsToolTipsWhenApplicationIsInactive`（AppKit 默认只给前台 app 显示提示），Rex 在前台时这些提示也能出来：2026-12-10 在真屏幕上看到了眼睛按钮的「显示活动」。⊕ 的「新建标签页」、仓库行的路径等提示用的是同一个设置，没有逐个看。
 - **依赖的未写进文档的东西**加上：客户端动作名 `client.tab.mute`、`client.tab.unread`、`client.palette.toggle` 和它们的参数；偏好 `Workspace.programActivitySeen`；Rex 主窗口的辅助功能标识以 `session-` 开头（窗口跟随用它排除对话框和设置窗口）。
 
 ## 10. 名字和标识（用户 2026-12-10）
