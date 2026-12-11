@@ -116,10 +116,14 @@ public final class RexCommands: RexCommanding {
     @ObservationIgnored private var holdEnds: [SessionID: Task<Void, Never>] = [:]
 
     public var reopenable: [ClosedItem] {
-        // Both read first, so that an observer sees the first close too.
-        let items = held, connection = current
+        // All read first, so that an observer sees the first close too.
+        let items = held, connection = current, live = Set(sessions().map(\.id))
         guard let heldOn, heldOn === connection else { return [] }
-        return items
+        // A tab held in a session that has since closed for good went with it.
+        return items.filter { item in
+            guard case .tab = item.kind else { return true }
+            return live.contains(item.session) || items.contains { $0.kind == .session(item.session) }
+        }
     }
 
     private var current: AnyObject? { caller.map { $0 as AnyObject } ?? monitor?.connection }
@@ -221,16 +225,19 @@ public final class RexCommands: RexCommanding {
                                _ method: String, _ payload: JSONValue) async throws {
         let rex = try await rex()
         try await rex.call("session.attach", ["session_id": .string(session)], timeout: .seconds(15))
-        do {
-            try await rex.call(method, payload, timeout: .seconds(15))
-        } catch {
-            if holdEnds[session] == nil { _ = try? await rex.call("session.detach", ["session_id": .string(session)], timeout: .seconds(5)) }
-            throw error
-        }
+        // Held before the close goes out: the monitor may drop the tab before the answer comes, and rexside's
+        // pins on it must wait for the undo.
         if heldOn !== (rex as AnyObject) { held = []; heldOn = rex as AnyObject }
         let item = ClosedItem(id: nextItem, kind: kind, session: session, windows: windows)
         nextItem += 1
         held.append(item)
+        do {
+            try await rex.call(method, payload, timeout: .seconds(15))
+        } catch {
+            held.removeAll { $0.id == item.id }
+            if holdEnds[session] == nil { _ = try? await rex.call("session.detach", ["session_id": .string(session)], timeout: .seconds(5)) }
+            throw error
+        }
         let offer = offerFor
         Task { [weak self] in
             try? await Task.sleep(for: offer)
@@ -255,7 +262,7 @@ public final class RexCommands: RexCommanding {
     private func reopen() async throws {
         let rex = try await rex()
         let nothing = ServiceError.failed(L("It can't be reopened any more", zh: "已经不能撤销了"))
-        guard heldOn === (rex as AnyObject), !held.isEmpty else { held = []; throw nothing }
+        guard heldOn === (rex as AnyObject), !reopenable.isEmpty else { held = []; throw nothing }
         let back: JSONValue
         do {
             back = try await rex.call("client.undo_close", [:], timeout: .seconds(15))
@@ -270,9 +277,10 @@ public final class RexCommands: RexCommanding {
             case .session(let s): s == session
             }
         } ?? held.count - 1
-        let item = held.remove(at: i)
-        // A tab comes back owned by the client that reopened it, and a terminal takes its size from its
-        // owner: give its blocks up again. A session comes back with no owners and nobody attached.
+        let item = held[i]
+        // A tab comes back owned by the client that reopened it, if that client is attached to the session,
+        // and a terminal takes its size from its owner: give its blocks up again. Into a session closed and
+        // reopened meanwhile (not attached) it comes back with no owner, as a session does.
         if case .tab = item.kind, let session, let window,
            let view = try? await rex.call("session.view", ["session_id": .string(session)], timeout: .seconds(15)),
            let blocks = RexConnection.parseView(view, fallbackID: session).windows.first(where: { $0.id == window })?.blocks,
@@ -281,6 +289,14 @@ public final class RexCommands: RexCommanding {
                                                              "block_ids": .array(blocks.map { .string($0.id) })],
                                     timeout: .seconds(15))
         }
+        // Held until the monitor shows it again, so that nothing takes its tabs for gone meanwhile (pins).
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            let shown = Set(sessions().flatMap { $0.windows.map(\.id) })
+            if item.windows.allSatisfy(shown.contains) { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        held.removeAll { $0.id == item.id }
         if let session { await show(session: session, window: window) }
     }
 

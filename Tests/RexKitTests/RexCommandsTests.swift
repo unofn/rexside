@@ -70,13 +70,14 @@ import RexsideCore
     @Test func staysAttachedUntilTheLastHoldInTheSessionIsOver() async throws {
         let rex = FakeRex()
         let c = commands(rex)
-        c.leaveAfter = .seconds(1)
+        c.leaveAfter = .seconds(2)
         try await c.perform(.closeTab("window:1"))
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(for: .seconds(1))
         try await c.perform(.closeTab("window:2"))
-        try await Task.sleep(for: .milliseconds(800))
+        // Past the first close's 2 s, a second before the second's.
+        try await Task.sleep(for: .milliseconds(1500))
         #expect(await rex.methods.filter { $0 == "session.detach" }.isEmpty)
-        try await Task.sleep(for: .milliseconds(1200))
+        try await Task.sleep(for: .milliseconds(1500))
         #expect(await calls(rex).filter { $0.method == "session.detach" } == [.init(method: "session.detach", payload: ["session_id": "session:s"])])
         try await c.perform(.closeSession("session:t"))
         try await Task.sleep(for: .milliseconds(1500))
@@ -91,6 +92,20 @@ import RexsideCore
         withObservationTracking { _ = c.reopenable } onChange: { flag.changed = true }
         try await c.perform(.closeTab("window:1"))
         #expect(flag.changed)
+    }
+
+    /// A tab held in a session that then closed for good (dragging its last tab away, Rex.app) isn't offered;
+    /// while rexside holds the session itself, it is.
+    @Test func tabsOfAGoneSessionAreNotOffered() async throws {
+        var live = sessions
+        let s = { live }
+        let c = RexCommands(monitor: nil, caller: FakeRex(), sessions: { s() }, app: FakeRexApp(runningPID: nil), isDefaultServer: false)
+        try await c.perform(.closeTab("window:1"))
+        try await c.perform(.closeSession("session:t"))
+        live.removeAll { $0.id == "session:t" }
+        #expect(c.reopenable.map(\.kind) == [.tab("window:1"), .session("session:t")])
+        live.removeAll { $0.id == "session:s" }
+        #expect(c.reopenable.map(\.kind) == [.session("session:t")])
     }
 
     /// Offered a little less long than the server holds it.
