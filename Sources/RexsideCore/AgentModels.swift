@@ -40,7 +40,7 @@ public enum BlockedKind: String, Sendable, Codable, Hashable {
         switch self {
         case .permission: L("Waiting for permission", zh: "要授权")
         case .question: L("Waiting for an answer", zh: "要回答")
-        case .auth: L("Waiting for a password", zh: "要登录")
+        case .auth: L("Waiting for a password", zh: "要输密码")
         }
     }
 }

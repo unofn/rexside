@@ -81,12 +81,20 @@ final class RecordingRexCommands: RexCommanding {
         #expect(model.tabsUI.confirming == .tab("done"))
         #expect(model.closeDetail(done) == "There's a response you haven't seen")
         model.cancelClose()
+    }
+
+    /// Like Rex's "Close Session": it asks only when one of its tabs would (closes can be undone).
+    @Test func closingASessionAsksOnlyForWhatATabWould() async {
+        let busy = tab("busy", agents: [makeAgent("a", .working)], programs: [.claude])
+        let other = TabItem(id: "o", sessionID: "other", sessionLabel: "other", title: "o", programs: [.shell], blocks: ["o-sh"], agents: [])
+        #expect(model.closeReason(session: "s", in: [tab("plain"), busy, other]) == model.closeReason(busy))
+        #expect(model.closeReason(session: "s", in: [tab("plain"), other]) == nil)
+        #expect(model.closeReason(session: "other", in: [busy]) == nil)
 
         model.requestCloseSession("s")
-        #expect(model.tabsUI.confirming == .session("s"))
-        model.confirmClose()
-        await settle(4)
-        #expect(commands.performed.last == .closeSession("s"))
+        await settle(1)
+        #expect(model.tabsUI.confirming == nil)
+        #expect(commands.performed == [.closeSession("s")])
     }
 
     /// The bar offers the newest close the server still holds, by the name it had; hidden, it stays away until
@@ -141,7 +149,8 @@ final class RecordingRexCommands: RexCommanding {
 
     @Test func confirmingAndRenamingExcludeEachOther() {
         model.beginRename(.tab("w"), current: "x")
-        model.requestCloseSession("s")
+        model.requestClose(tab("busy", agents: [makeAgent("a", .working)], programs: [.claude]))
+        #expect(model.tabsUI.confirming == .tab("busy"))
         #expect(model.tabsUI.renaming == nil)
         #expect(keyboard == [true, false])
         model.beginRename(.tab("w"), current: "x")
@@ -179,8 +188,8 @@ final class RecordingRexCommands: RexCommanding {
         // Like Finder: asking to close something else keeps the typed name.
         model.beginRename(.tab("w"), current: "lead")
         model.tabsUI.renameText = "统筹"
-        model.requestCloseSession("other")
-        #expect(model.tabsUI.confirming == .session("other"))
+        model.requestClose(tab("busy", agents: [makeAgent("a", .working)], programs: [.claude]))
+        #expect(model.tabsUI.confirming == .tab("busy"))
         // So does starting another rename, without handing the keyboard back in between.
         model.beginRename(.tab("w2"), current: "dev")
         model.tabsUI.renameText = "后端"
