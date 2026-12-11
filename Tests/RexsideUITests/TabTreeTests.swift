@@ -208,22 +208,20 @@ private let sessions: [(id: SessionID, label: String)] = [("s1", "label-s1"), ("
     }
 
     /// Like Rex: an agent still working or waiting for an answer asks; one that is done or idle doesn't
-    /// (user 2026-12-09). Other programs, and ones not read yet, still ask.
+    /// (user 2026-12-09). Other programs, and ones not read yet, close at once: the close can be undone.
     @Test func closingAsksWhileSomethingIsGoingOn() {
-        // A pane whose process isn't read yet might run anything.
-        #expect(TabTree.closeNeedsConfirm(tab("u", session: "s1", shells: 1, programs: [.unknown])))
+        #expect(!TabTree.closeNeedsConfirm(tab("u", session: "s1", shells: 1, programs: [.unknown])))
         #expect(!TabTree.closeNeedsConfirm(tab("w", session: "s1", shells: 2, programs: [.shell, .shell])))
-        #expect(TabTree.closeReason(tab("w", session: "s1", shells: 1, programs: [.other("vim")])) == "vim is still running")
+        #expect(!TabTree.closeNeedsConfirm(tab("w", session: "s1", shells: 1, programs: [.other("vim")])))
         for state in [AgentState.idle, .done, .error] {
             #expect(!TabTree.closeNeedsConfirm(tab("w", session: "s1", agents: [agent("a", state, tab: "w")], programs: [.claude])))
         }
         for state in [AgentState.working, .blocked] {
             #expect(TabTree.closeNeedsConfirm(tab("w", session: "s1", agents: [agent("a", state, tab: "w")], programs: [.claude])))
         }
-        // claude in front without a status record: not known whether it works.
-        #expect(TabTree.closeNeedsConfirm(tab("w", session: "s1", shells: 1, programs: [.claude])))
-        // Not known what runs there: ask.
-        #expect(TabTree.closeNeedsConfirm(tab("w", session: "s1", shells: 1)))
+        // claude in front without a status record, or nothing read yet: Rex wouldn't know either.
+        #expect(!TabTree.closeNeedsConfirm(tab("w", session: "s1", shells: 1, programs: [.claude])))
+        #expect(!TabTree.closeNeedsConfirm(tab("w", session: "s1", shells: 1)))
     }
 }
 
