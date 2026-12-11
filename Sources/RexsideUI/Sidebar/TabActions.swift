@@ -138,10 +138,16 @@ extension UIModel {
                  zh: "\(reason)；这是会话里最后一个标签页，会话也会关掉")
     }
 
+    /// Why closing session `id` asks first: the first of its tabs' `closeReason`s, or nil.
+    func closeReason(session id: SessionID, in tabs: [TabItem]? = nil) -> String? {
+        (tabs ?? monitor.tabs).lazy.filter { $0.sessionID == id }.compactMap { self.closeReason($0) }.first
+    }
+
+    /// Rex's "Close Session": closes at once unless one of its tabs would ask (`closeReason(session:)`).
     func requestCloseSession(_ id: SessionID) {
         hoverCard = nil
         commitRename()
-        tabsUI.confirming = .session(id)
+        if closeReason(session: id) != nil { tabsUI.confirming = .session(id) } else { runClose(.closeSession(id), tab: nil) }
     }
 
     func confirmClose() {

@@ -179,9 +179,11 @@ struct SessionHeader: View {
             if let session, model.tabsUI.confirming == .session(session) {
                 let count = model.monitor.session(session)?.windows.count ?? 0
                 let tabs = count == 1 ? "tab" : "tabs"
-                CloseConfirm(model: model, title: L("Close session “\(title)”?", zh: "关闭会话「\(title)」？"),
-                             detail: L("Its \(count) \(tabs) will close and the programs running in the session will be terminated",
-                                       zh: "它的 \(count) 个标签页和里面运行的程序都会被结束"))
+                let detail = model.closeReason(session: session).map {
+                    L("\($0); its \(count) \(tabs) will close", zh: "\($0)；它的 \(count) 个标签页都会关掉")
+                } ?? L("Its \(count) \(tabs) will close and the programs running in the session will be terminated",
+                       zh: "它的 \(count) 个标签页和里面运行的程序都会被结束")
+                CloseConfirm(model: model, title: L("Close session “\(title)”?", zh: "关闭会话「\(title)」？"), detail: detail)
                     .padding(.leading, 8)
             }
         }

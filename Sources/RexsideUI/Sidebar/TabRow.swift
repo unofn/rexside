@@ -593,7 +593,7 @@ struct SessionMenu: View {
         Button(L("New Tab in Session", zh: "新建标签页")) { model.newTab(in: session) }
         Divider()
         Button(L("Rename Session…", zh: "重命名会话…")) { model.beginRename(.session(session), current: label) }
-        Button(L("Close Session", zh: "关闭会话…")) { model.requestCloseSession(session) }
+        Button(L("Close Session", zh: "关闭会话")) { model.requestCloseSession(session) }
         Divider()
         Button(L("New Session", zh: "新建会话")) { model.newSession() }
     }
