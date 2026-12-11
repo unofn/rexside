@@ -232,24 +232,14 @@ extension TabTree {
 
     /// Why the × on `tab` asks first, or nil to close at once (decisions 9). Like Rex's own close
     /// confirmation: an agent still working or waiting for an answer (being unread is checked by the model).
-    /// And, since rexside's closes can't be undone yet: a program that is neither a shell nor an agent with
-    /// a known state (an editor, a dev server), or one not read yet. Closing the last tab, and with it the
-    /// session, doesn't ask by itself.
+    /// Anything else closes at once, as in Rex, because the close can be undone for a minute. Closing the last
+    /// tab, and with it the session, doesn't ask by itself.
     static func closeReason(_ tab: TabItem) -> String? {
         if let a = tab.agents.first(where: { $0.state == .working }) {
             return L("\(a.displayTitle) is still working", zh: "\(a.displayTitle) 还在工作")
         }
         if let a = tab.agents.first(where: { $0.state == .blocked }) {
             return L("\(a.displayTitle) is waiting on a response", zh: "\(a.displayTitle) 在等你回答")
-        }
-        let unknown = L("Programs running in it will be terminated", zh: "里面运行的程序会被结束")
-        if tab.programs.isEmpty { return unknown }
-        for p in tab.programs {
-            switch p {
-            case .shell: continue
-            case .claude, .codex: if tab.agents.isEmpty { return unknown }
-            case .other(let name): return name.isEmpty ? unknown : L("\(name) is still running", zh: "\(name) 还在运行")
-            }
         }
         return nil
     }
