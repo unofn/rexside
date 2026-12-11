@@ -208,8 +208,9 @@ private final class EventSink {
         m.start()
         defer { m.stop() }
         let path = s.repo.path
-        // CI running on feat/a's PR: looked up again every pendingPRInterval, not every prInterval.
-        #expect(await eventually { (m.prLookups[path] ?? 0) >= 4 })
+        // CI running on feat/a's PR: looked up again every pendingPRInterval, not every prInterval. A lookup runs the
+        // fake gh twice, which can take over a second on a busy machine; every prInterval (30 s) would give one in 20 s.
+        #expect(await eventually(timeout: .seconds(20)) { (m.prLookups[path] ?? 0) >= 4 })
         #expect(sink.events.isEmpty)
 
         try s.answer([("feat/a", 5001, .open, .failure), ("feat/x", 5009, .merged, .success)])
