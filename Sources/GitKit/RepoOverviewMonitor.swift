@@ -138,7 +138,8 @@ public final class RepoOverviewMonitor {
 
     /// The most git operations that ran at once since `start`.
     var peakConcurrentGit: Int { limiter.peak }
-    /// Status reads per checkout path, listings per repo path, resolutions per source directory (never reset).
+    /// Status reads per checkout path and listings per repo path, as they start; resolutions per source directory,
+    /// once their result is in (never reset).
     private(set) var statusReads: [String: Int] = [:]
     private(set) var listings: [String: Int] = [:]
     private(set) var resolutions: [String: Int] = [:]
@@ -303,7 +304,6 @@ public final class RepoOverviewMonitor {
     private func resolve(_ dir: String, _ gen: Int) async {
         var repo: String?
         var ok = false
-        resolutions[dir, default: 0] += 1
         if let reader = git as? OverviewGitReading {
             do {
                 repo = try await limited { try await reader.repository(containing: dir) }
@@ -316,6 +316,7 @@ public final class RepoOverviewMonitor {
         }
         guard running, generation == gen else { return }
         resolving.remove(dir)
+        resolutions[dir, default: 0] += 1
         if ok, sources.contains(dir) { resolved[dir] = .some(repo.map { Paths.standardize($0) }) }
         syncRepos()
     }
