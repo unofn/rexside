@@ -269,6 +269,7 @@ struct TabRowShell<Content: View, Menu: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { if let loc = tab.location { model.jump(loc) } }
+            .accessibilityChildren { TabAccessibilityButtons(model: model, tab: tab) }
     }
 
     /// Asks for the hover card as soon as the pointer is on the row; the card window waits until the
@@ -460,6 +461,7 @@ struct ActivityTabRow: View {
             }
             .accessibilityLabel([row.title, tab.sessionLabel, tab.state?.label].compactMap { $0 }
                 .joined(separator: L(", ", zh: "，")))
+            .accessibilityValue(cardText ?? "")
             if model.tabsUI.confirming == .tab(tab.id) {
                 CloseConfirm(model: model, title: model.closeTitle(tab, name: row.title), detail: model.closeDetail(tab))
                     .padding(.leading, 8 + TabLook.icon + TabLook.iconSpacing)
@@ -477,6 +479,20 @@ struct ActivityTabRow: View {
         guard let p = row.parentTitle else { return session }
         let parent = Text("  ← \(p)").font(TabLook.subFont).foregroundStyle(Theme.tertiary)
         return Text("\(session)\(parent)")
+    }
+
+    /// The card's words, for the row's accessibility value (its children are `TabAccessibilityButtons`).
+    private var cardText: String? {
+        guard let agent else { return nil }
+        let msg = agent.status.msg?.isEmpty == false ? agent.status.msg : nil
+        switch agent.state {
+        case .blocked:
+            return [agent.status.kind?.label ?? L("Waiting for you", zh: "等你处理"), msg].compactMap { $0 }
+                .joined(separator: L(": ", zh: "："))
+        case .error: return msg ?? LastWords.pick(agent.lastLines)
+        case .working: return msg
+        case .done, .idle: return nil
+        }
     }
 
     /// Blocked: what it waits for in the accent color, and its question. Failed: its message or last words.
@@ -542,6 +558,27 @@ struct TabMenu: View {
         Button(model.isPinned(tab) ? L("Unpin Tab", zh: "取消置顶") : L("Pin Tab", zh: "置顶")) { model.togglePin(tab) }
         OpenInMenu(model: model, path: model.openPath(tab))
         Divider()
+        Button(L("Close Tab", zh: "关闭标签页")) { model.requestClose(tab) }
+    }
+}
+
+/// `TabMenu` as buttons under the row's accessibility element, standing in for its children: what the menu and
+/// the hover-only "×" do, reachable without hovering or right-clicking (VoiceOver, background automation, which
+/// can only press what the tree shows). Only what can be done right now.
+struct TabAccessibilityButtons: View {
+    let model: UIModel
+    let tab: TabItem
+
+    var body: some View {
+        let unread = model.isUnread(tab)
+        let place = model.position(of: tab)
+        let muted = model.isMuted(tab)
+        Button(L("Rename Tab…", zh: "重命名标签页…")) { model.beginRename(.tab(tab.id), current: tab.title) }
+        Button(muted ? L("Unmute Tab", zh: "取消静音") : L("Mute Tab", zh: "静音")) { model.run(.setMuted(tab.id, !muted)) }
+        Button(unread ? L("Mark as Read", zh: "标记为已读") : L("Mark as Unread", zh: "标记为未读")) { model.run(.setUnread(tab.id, !unread)) }
+        if !place.first { Button(L("Move Tab Up", zh: "上移")) { model.run(.moveTab(tab.id, by: -1)) } }
+        if !place.last { Button(L("Move Tab Down", zh: "下移")) { model.run(.moveTab(tab.id, by: 1)) } }
+        Button(model.isPinned(tab) ? L("Unpin Tab", zh: "取消置顶") : L("Pin Tab", zh: "置顶")) { model.togglePin(tab) }
         Button(L("Close Tab", zh: "关闭标签页")) { model.requestClose(tab) }
     }
 }

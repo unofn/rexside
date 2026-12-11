@@ -161,6 +161,19 @@ rexside 只做 Rex 做不到的事，Rex 能做的就不做。按这条，用户
 - 截图：`REXSIDE_HEADLESS=1` 时窗口完全透明且不接鼠标，不打扰用户屏幕；`rexsidectl snapshot` 在进程内把窗口内容画成 PNG。
 - 数据：`<数据目录>/settings.json`、`lineage.json`、`events.log`、`pr-seen.json`（PR 通知的基线）、`notifications.jsonl`（无界面或 `REXSIDE_NOTIFY_LOG` 时的 PR 通知）。
 - 本地事件日志 `<数据目录>/events.log`（`RexsideUI/EventLog.swift`）：跳转、侧栏显示隐藏、跟随落点（验收时还记过快捷键、点通知和通知决定，那些代码已删）。没有屏幕录制权限时，真 Rex.app 验收靠它取证。
+- 用户在用屏幕时测界面（用户 2026-12-10：「cua 能不能在不干扰正常使用的情况下测」）：
+  - 用 `HEADLESS=0 REXSIDE_PANEL_BEHIND=1 scripts/dev-run.sh <名字>` 起一个连独立服务器的实例，面板压在所有窗口后面。
+  - cua-driver 只按可访问性元素、截单个窗口：不切前台，不动指针。
+  - 测试包用 `REXSIDE_APP` 打到 `.scratch`，用完 `lsregister -u` 后删掉。
+- 标签页行和会话标题的可访问性子元素：
+  - 行下面是一组按钮（`TabAccessibilityButtons`，会话标题用 `SessionMenu`），内容是右键菜单里当下能做的项，加上悬停才出现的 ×。
+  - 为什么不用 `accessibilityActions`：自定义动作 cua-driver 调不了，它只能按下树里的元素，或执行几种标准动作（试过，2026-12-10）。只用一种做法，VoiceOver 也不会读两遍。
+  - 后台右键打不开 SwiftUI 的右键菜单。打开菜单也会在用户屏幕上弹出来，所以不走这条路。
+  - 这些按钮替换了行原来的子元素：行的文字在 label 里，活动视图卡片上的文字放进 value。
+  - 合成按钮的位置是 SwiftUI 算的，不在行上。VoiceOver 的高亮框会画在行下面。
+  - 「在应用中打开」不放进去，按下会把别的 app 切到前台。仓库行的「在这里新建会话」还是自定义动作。
+- 独立服务器上测不了静音和标为未读：这两个是 Rex.app 客户端的动作，没有 Rex.app 就不生效。
+- 「重命名」会让面板拿走键盘焦点（`panelKeyboard`），用户正在打字时不要在后台按它。
 
 ## 8. PR 通知（用户 2026-12-09 定）
 
