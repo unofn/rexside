@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 import RexsideCore
 @testable import RexKit
@@ -51,11 +52,127 @@ import RexsideCore
                                                     ["session_id": "session:s", "layout": layout]])
     }
 
+    /// Undoable, like a person's close in Rex: the server holds it only for a client attached to the session.
     @Test func closeTabNamesItsSessionAndWindow() async throws {
         let rex = FakeRex()
-        try await commands(rex).perform(.closeTab("window:9"))
-        #expect(await calls(rex) == [.init(method: "session.close_window",
-                                           payload: ["session_id": "session:t", "window_id": "window:9"])])
+        let c = commands(rex)
+        try await c.perform(.closeTab("window:9"))
+        #expect(await calls(rex) == [
+            .init(method: "session.attach", payload: ["session_id": "session:t"]),
+            .init(method: "session.close_window", payload: ["session_id": "session:t", "window_id": "window:9", "undoable": true]),
+        ])
+        #expect(c.reopenable.map(\.kind) == [.tab("window:9")])
+        #expect(c.reopenable.map(\.windows) == [["window:9"]])
+    }
+
+    /// Detaching would free what the server holds, so rexside stays attached until the hold is over: the last
+    /// close in the session decides. A destroyed session detaches everyone by itself.
+    @Test func staysAttachedUntilTheLastHoldInTheSessionIsOver() async throws {
+        let rex = FakeRex()
+        let c = commands(rex)
+        c.leaveAfter = .seconds(2)
+        try await c.perform(.closeTab("window:1"))
+        try await Task.sleep(for: .seconds(1))
+        try await c.perform(.closeTab("window:2"))
+        // Past the first close's 2 s, a second before the second's.
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(await rex.methods.filter { $0 == "session.detach" }.isEmpty)
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(await calls(rex).filter { $0.method == "session.detach" } == [.init(method: "session.detach", payload: ["session_id": "session:s"])])
+        try await c.perform(.closeSession("session:t"))
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(await rex.methods.filter { $0 == "session.detach" }.count == 1)
+    }
+
+    /// The sidebar redraws its undo bar from this: the first close must be seen too.
+    @Test func reopenableIsObservable() async throws {
+        let c = commands(FakeRex())
+        final class Flag: @unchecked Sendable { var changed = false }
+        let flag = Flag()
+        withObservationTracking { _ = c.reopenable } onChange: { flag.changed = true }
+        try await c.perform(.closeTab("window:1"))
+        #expect(flag.changed)
+    }
+
+    /// A tab held in a session that then closed for good (dragging its last tab away, Rex.app) isn't offered;
+    /// while rexside holds the session itself, it is.
+    @Test func tabsOfAGoneSessionAreNotOffered() async throws {
+        var live = sessions
+        let s = { live }
+        let c = RexCommands(monitor: nil, caller: FakeRex(), sessions: { s() }, app: FakeRexApp(runningPID: nil), isDefaultServer: false)
+        try await c.perform(.closeTab("window:1"))
+        try await c.perform(.closeSession("session:t"))
+        live.removeAll { $0.id == "session:t" }
+        #expect(c.reopenable.map(\.kind) == [.tab("window:1"), .session("session:t")])
+        live.removeAll { $0.id == "session:s" }
+        #expect(c.reopenable.map(\.kind) == [.session("session:t")])
+    }
+
+    /// Offered a little less long than the server holds it.
+    @Test func closesAreOfferedForAWhile() async throws {
+        let c = commands(FakeRex())
+        c.offerFor = .milliseconds(100)
+        try await c.perform(.closeTab("window:1"))
+        #expect(c.reopenable.count == 1)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(c.reopenable.isEmpty)
+    }
+
+    /// A close the server refused leaves the session at once (nothing is held there).
+    @Test func aFailedCloseLeavesTheSession() async throws {
+        let rex = FakeRex(errors: ["session.close_window": RexAPIError(code: "not_found", message: "no window", status: 404)])
+        let c = commands(rex)
+        await #expect(throws: (any Error).self) { try await c.perform(.closeTab("window:1")) }
+        #expect(await rex.methods == ["session.attach", "session.close_window", "session.detach"])
+        #expect(c.reopenable.isEmpty)
+    }
+
+    /// The tab comes back owned by rexside; its blocks are given up, and Rex.app is asked to show it.
+    @Test func reopenATab() async throws {
+        let view: JSONValue = ["session_id": "session:s", "label": "work", "revision": 9, "windows": [
+            ["window_id": "window:2", "layers": [["blocks": [["block_id": "block:a"], ["block_id": "block:b"]]]]],
+        ]]
+        let rex = FakeRex(clientLists: [["clients": [appClient("client:rex", pid: 5)]]],
+                          answers: ["client.undo_close": ["session_id": "session:s", "window_id": "window:2", "block_id": "block:a"],
+                                    "session.view": view])
+        let c = commands(rex, app: FakeRexApp(runningPID: 5))
+        try await c.perform(.closeTab("window:1"))
+        try await c.perform(.closeTab("window:2"))
+        let before = await rex.calls.count
+        try await c.perform(.reopenClosed)
+        let after = Array(await calls(rex).dropFirst(before))
+        #expect(after == [
+            .init(method: "client.undo_close", payload: [:]),
+            .init(method: "session.view", payload: ["session_id": "session:s"]),
+            .init(method: "session.disown_block", payload: ["session_id": "session:s", "block_ids": ["block:a", "block:b"]]),
+            .init(method: "client.list", payload: ["kinds": ["app"]]),
+            .init(method: "client.perform", payload: ["client_id": "client:rex", "action": "session.select",
+                                                      "args": ["session_id": "session:s", "window_id": "window:2"]]),
+        ])
+        #expect(c.reopenable.map(\.kind) == [.tab("window:1")])
+    }
+
+    /// A session comes back with nobody attached and no owners: nothing to give up.
+    @Test func reopenASession() async throws {
+        let rex = FakeRex(answers: ["client.undo_close": ["session_id": "session:t", "window_id": "window:9"]])
+        let c = commands(rex)
+        try await c.perform(.closeSession("session:t"))
+        #expect(c.reopenable.map(\.windows) == [["window:9"]])
+        try await c.perform(.reopenClosed)
+        #expect(await rex.methods == ["session.attach", "session.destroy", "client.undo_close", "client.list"])
+        #expect(c.reopenable.isEmpty)
+    }
+
+    /// Nothing left on the server (or nothing closed): nothing is offered any more.
+    @Test func nothingToReopen() async throws {
+        let rex = FakeRex(errors: ["client.undo_close": RexAPIError(code: "not_found", message: "nothing to undo", status: 404)])
+        let c = commands(rex)
+        let nothing = ServiceError.failed("It can't be reopened any more")
+        await #expect(throws: nothing) { try await c.perform(.reopenClosed) }
+        #expect(await rex.calls.isEmpty)
+        try await c.perform(.closeTab("window:1"))
+        await #expect(throws: nothing) { try await c.perform(.reopenClosed) }
+        #expect(c.reopenable.isEmpty)
     }
 
     @Test func renameTabAndBackToRexsName() async throws {
@@ -195,7 +312,8 @@ import RexsideCore
         try await c.perform(.closeSession("session:s"))
         #expect(await calls(rex) == [
             .init(method: "session.set_label", payload: ["session_id": "session:s", "label": "api"]),
-            .init(method: "session.destroy", payload: ["session_id": "session:s"]),
+            .init(method: "session.attach", payload: ["session_id": "session:s"]),
+            .init(method: "session.destroy", payload: ["session_id": "session:s", "undoable": true]),
         ])
     }
 

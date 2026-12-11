@@ -22,6 +22,10 @@ final class TabsUIState {
     @ObservationIgnored var renameOriginal = ""
     /// The close waiting for a yes (shown inline under the row or the session's title).
     var confirming: Target?
+    /// What each closed tab or session was called, by its ID, for the undo bar.
+    @ObservationIgnored var closedNames: [String: String] = [:]
+    /// The undo bar stays away until a newer close than this one (`ClosedItem.id`).
+    var undoDismissed = 0
     /// Debug only: draw this row (or session title, by session ID) as if the pointer were on it (headless
     /// snapshots ignore the mouse).
     var forcedHover: String?
@@ -111,7 +115,7 @@ extension UIModel {
             commitRename()
             tabsUI.confirming = .tab(tab.id)
         } else {
-            run(closeCommand(tab.id))
+            runClose(closeCommand(tab.id), tab: tab)
         }
     }
 
@@ -144,12 +148,44 @@ extension UIModel {
         guard let target = tabsUI.confirming else { return }
         tabsUI.confirming = nil
         switch target {
-        case .tab(let w): run(closeCommand(w))
-        case .session(let s): run(.closeSession(s))
+        case .tab(let w): runClose(closeCommand(w), tab: monitor.tabs.first { $0.id == w })
+        case .session(let s): runClose(.closeSession(s), tab: nil)
         }
     }
 
     func cancelClose() { tabsUI.confirming = nil }
+
+    private func runClose(_ command: RexCommand, tab: TabItem?) {
+        switch command {
+        case .closeTab(let w): tabsUI.closedNames[w] = tab?.title
+        case .closeSession(let s): tabsUI.closedNames[s] = tab?.sessionLabel ?? monitor.session(s)?.label
+        default: break
+        }
+        run(command)
+    }
+
+    // MARK: Undoing a close
+
+    /// The close the undo bar offers to take back: rexside's newest one the server still holds.
+    var undoableClose: ClosedItem? {
+        guard let last = commands.reopenable.last, last.id > tabsUI.undoDismissed else { return nil }
+        return last
+    }
+
+    func undoBarTitle(_ item: ClosedItem) -> String {
+        switch item.kind {
+        case .tab(let w):
+            guard let name = tabsUI.closedNames[w], !name.isEmpty else { return L("Closed a tab", zh: "已关闭标签页") }
+            return L("Closed “\(name)”", zh: "已关闭「\(name)」")
+        case .session(let s):
+            guard let name = tabsUI.closedNames[s], !name.isEmpty else { return L("Closed a session", zh: "已关闭会话") }
+            return L("Closed session “\(name)”", zh: "已关闭会话「\(name)」")
+        }
+    }
+
+    func reopenClosed() { run(.reopenClosed) }
+
+    func dismissUndo() { if let last = commands.reopenable.last { tabsUI.undoDismissed = last.id } }
 
     // MARK: Renaming inline
 
@@ -257,7 +293,7 @@ extension UIModel {
 /// `"card": window id` (the hover card request), `"pin": window id` (toggles), `"collapse": session id`
 /// (toggles), `"dump": file` (the layout and edit state as JSON), `"reset": true`. Actions (refused on the
 /// user's own Rex server): `"commit": true` (the rename), `"close": window or session id` (asks first like
-/// the ×), `"confirmClose": true`, `"move": window id` with `"by": ±1`, `"newTab": session id` ("" for Rex's
+/// the ×), `"confirmClose": true`, `"reopen": true` (the undo bar), `"move": window id` with `"by": ±1`, `"newTab": session id` ("" for Rex's
 /// focused session), `"newSession": true`, `"newSessionAt": path` with `"label"` (the ⊕ on a repo or worktree row).
 @MainActor
 enum TabsDebug {
@@ -324,7 +360,7 @@ enum TabsDebug {
         // The row and session actions themselves, through `model.commands`, to check the whole path headless.
         // Never on the user's own Rex server (the live instance has debug commands too).
         let ownServer = model.services.env.usesUsersRexServer
-        let acts = ["commit", "close", "confirmClose", "move", "newTab", "newSession", "newSessionAt", "drop"].filter { a[$0] != nil }
+        let acts = ["commit", "close", "confirmClose", "reopen", "move", "newTab", "newSession", "newSessionAt", "drop"].filter { a[$0] != nil }
         if ownServer, !acts.isEmpty {
             EventLog.log("debug tabs: refused \(acts) on the user's own Rex server")
             return
@@ -334,6 +370,7 @@ enum TabsDebug {
             if c.hasPrefix("session:") { model.requestCloseSession(c) } else if let t = tabs.first(where: { $0.id == c }) { model.requestClose(t) }
         }
         if a["confirmClose"] as? Bool == true { model.confirmClose() }
+        if a["reopen"] as? Bool == true { model.reopenClosed() }
         if let m = a["move"] as? String { model.run(.moveTab(m, by: a["by"] as? Int ?? 1)) }
         if let s = a["newTab"] as? String { if s.isEmpty { model.newTabInFocusedSession() } else { model.newTab(in: s) } }
         if a["newSession"] as? Bool == true { model.newSession() }
@@ -353,6 +390,8 @@ enum TabsDebug {
                 "hoverCard": model.hoverCard.map { ["tab": $0.tab, "frame": "\($0.rowFrame)"] } ?? NSNull(),
                 "renaming": model.tabsUI.renaming.map { "\($0)" } ?? NSNull(),
                 "confirming": model.tabsUI.confirming.map { "\($0)" } ?? NSNull(),
+                "undo": model.undoableClose.map { model.undoBarTitle($0) } ?? NSNull(),
+                "reopenable": model.commands.reopenable.map { "\($0.kind)" },
                 "sessionFrames": model.tabsUI.sessionFrames.mapValues { "\($0)" },
                 "drag": model.tabsUI.drag.map { d in
                     ["item": "\(d.item)", "session": d.target?.session ?? NSNull(), "before": d.target?.before ?? NSNull(),

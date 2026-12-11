@@ -9,6 +9,7 @@ import RexKit
 final class RecordingRexCommands: RexCommanding {
     private(set) var performed: [RexCommand] = []
     func perform(_ command: RexCommand) async throws { performed.append(command) }
+    var reopenable: [ClosedItem] = []
 }
 
 @MainActor
@@ -86,6 +87,26 @@ final class RecordingRexCommands: RexCommanding {
         model.confirmClose()
         await settle(4)
         #expect(commands.performed.last == .closeSession("s"))
+    }
+
+    /// The bar offers the newest close the server still holds, by the name it had; hidden, it stays away until
+    /// the next close.
+    @Test func undoBarOffersTheNewestClose() async {
+        #expect(model.undoableClose == nil)
+        model.requestClose(tab("plain"))
+        await settle(1)
+        commands.reopenable = [ClosedItem(id: 1, kind: .tab("plain"), session: "s", windows: ["plain"])]
+        #expect(model.undoableClose?.id == 1)
+        #expect(model.undoBarTitle(model.undoableClose!) == "Closed “title-plain”")
+        model.reopenClosed()
+        await settle(2)
+        #expect(commands.performed.last == .reopenClosed)
+
+        model.dismissUndo()
+        #expect(model.undoableClose == nil)
+        commands.reopenable.append(ClosedItem(id: 2, kind: .session("s"), session: "s", windows: ["w"]))
+        #expect(model.undoableClose?.id == 2)
+        #expect(model.undoBarTitle(model.undoableClose!) == "Closed a session")
     }
 
     @Test func renameTakesTheKeyboardOnceAndGivesItBack() async {

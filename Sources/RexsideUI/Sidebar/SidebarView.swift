@@ -65,6 +65,18 @@ public struct SidebarView: View {
                     .task(id: model.tabsUI.drag != nil) { await autoScroll() }
                 }
             }
+            if let item = model.undoableClose {
+                Rectangle().fill(Theme.divider).frame(height: 1)
+                HStack(spacing: 6) {
+                    Text(model.undoBarTitle(item)).font(Theme.detailFont).foregroundStyle(Theme.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    ConfirmButton(title: L("Undo", zh: "撤销"), destructive: false) { model.reopenClosed() }
+                    DarkIconButton(symbol: "xmark", help: L("Hide", zh: "隐藏")) { model.dismissUndo() }
+                }
+                .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
             if let banner = model.banner {
                 Rectangle().fill(Theme.divider).frame(height: 1)
                 HStack(alignment: .top, spacing: 6) {
@@ -78,6 +90,7 @@ public struct SidebarView: View {
             }
         }
         .animation(.snappy, value: model.banner)
+        .animation(.snappy, value: model.undoableClose?.id)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // A dragged tab or session title, above everything, also past the list's edges.
         .overlay { TabDragGhost(model: model) }
