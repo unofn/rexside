@@ -74,6 +74,7 @@ public final class AppController: NSObject, NSApplicationDelegate {
 
     private func observeChanges() {
         let s = services!
+        let ui = self.ui!
         observe({ s.settings.settings.language }) { [weak self] _ in self?.applyLanguage() }
         observe({ PanelPrefs(side: s.settings.settings.panelSide, yields: s.settings.settings.rexYields) }) { [weak self] _ in
             self?.panelController.settingsChanged()
@@ -87,8 +88,11 @@ public final class AppController: NSObject, NSApplicationDelegate {
             let kept = pins.filter(blocks.contains)
             if kept != pins { s.settings.settings.pinnedAgents = kept }
         }
-        // Likewise pinned tabs that Rex closed.
-        observe({ s.monitor.connectionState.isConnected ? Set(s.monitor.sessions.flatMap { $0.windows.map(\.id) }) : nil }) { windows in
+        // Likewise pinned tabs that Rex closed, once a close can't be undone any more.
+        observe({
+            s.monitor.connectionState.isConnected
+                ? Set(s.monitor.sessions.flatMap { $0.windows.map(\.id) } + ui.commands.reopenable.flatMap(\.windows)) : nil
+        }) { windows in
             guard let windows, !windows.isEmpty else { return }
             let pins = s.settings.settings.pinnedTabs
             let kept = pins.filter(windows.contains)

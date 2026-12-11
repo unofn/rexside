@@ -67,8 +67,11 @@ public final class RexMonitor {
     @ObservationIgnored private var attempt = 0
     /// Counts connections; results of calls made on an older connection are dropped.
     @ObservationIgnored private var epoch = 0
-    /// Sessions destroyed on this connection (IDs are never reused), so a late view can't bring one back.
+    /// Sessions destroyed on this connection, so a late view can't bring one back. IDs are never reused:
+    /// only an undone close brings a session or tab back, with its old ID (`session_created`, `window_created`).
     @ObservationIgnored private var destroyed: Set<SessionID> = []
+    /// Tabs closed on this connection (`window_closed`), to tell one an undo brought back from a new one.
+    @ObservationIgnored private var closedWindows: Set<WindowID> = []
     @ObservationIgnored private var outputInFlight: Set<BlockID> = []
     /// Where each terminal's process name came from lately, newest last (tests print it when a check fails).
     @ObservationIgnored var processTrace: [BlockID: [String]] = [:]
@@ -137,6 +140,7 @@ public final class RexMonitor {
                 guard !Task.isCancelled else { await c.close(); break }
                 epoch += 1
                 destroyed = []
+                closedWindows = []
                 // What the last connection's events said; the new one starts from fresh reads.
                 eventProcess = [:]; processRecheck = [:]
                 ownClientID = await c.clientID
@@ -257,18 +261,14 @@ public final class RexMonitor {
             if let id = p["client_id"]?.string { spawns.left(id, at: Date()) }
         case "session_created":
             if let id = p["session"]?["session_id"]?.string {
-                noteCreated(.session(id))
+                // An undone close: the session is back where it was, keeping its lineage.
+                if destroyed.remove(id) == nil { noteCreated(.session(id)) }
                 fetchView(c, id)
             }
         case "session_destroyed":
             if let id = p["session_id"]?.string { destroyed.insert(id); removeSession(id) }
         case "session_moved":
-            let e = epoch
-            Task { [weak self] in
-                guard let order = try? await c.listSessions() else { return }
-                guard let self, self.epoch == e else { return }
-                self.reorder(order.map(\.0))
-            }
+            refreshOrder(c)
         case "session_event":
             guard let sid = p["session_id"]?.string, let inner = p["event"] else { return }
             handleSessionEvent(sid, type: inner["type"]?.string ?? "", payload: inner["payload"] ?? .null, seq: event.seq, c)
@@ -320,7 +320,9 @@ public final class RexMonitor {
                 break
             }
         case "window_created":
-            if let w = p["window_id"]?.string { noteCreated(.window(w, session: sid)) }
+            if let w = p["window_id"]?.string, closedWindows.remove(w) == nil { noteCreated(.window(w, session: sid)) }
+        case "window_closed":
+            if let w = p["window_id"]?.string { closedWindows.insert(w) }
         case "block_owner_changed":
             // The client that created a block; a window created with it follows (see `LineageTracker`).
             if p["reason"]?.string == "create", let owner = p["owner"]?.string {
@@ -403,6 +405,8 @@ public final class RexMonitor {
             sessions[i] = v
         } else {
             sessions.append(v)
+            // A session an undo brought back is in its old place; `session_moved` may have been read before it.
+            refreshOrder(c)
         }
         // Read process, cwd, title and status of blocks we haven't seen; drop the state of blocks that left.
         for (_, b) in v.allBlocks where b.isTerminal && !known.contains(b.id) {
@@ -451,6 +455,15 @@ public final class RexMonitor {
         titles[block] = nil; titleRead.remove(block); titleSeq[block] = nil
         childPIDs[block] = nil
         terminals[block] = nil
+    }
+
+    private func refreshOrder(_ c: RexConnection) {
+        let e = epoch
+        Task { [weak self] in
+            guard let order = try? await c.listSessions() else { return }
+            guard let self, self.epoch == e else { return }
+            self.reorder(order.map(\.0))
+        }
     }
 
     private func reorder(_ order: [SessionID]) {

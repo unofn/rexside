@@ -5,8 +5,9 @@ import RexsideCore
 extension RexConnection {
     static let terminal = "com.superlogical.terminal"
 
-    /// `session.attach_all`: start receiving events for the whole server. Never joins a session, so
-    /// rexside doesn't show up in `session.list_clients` of the user's sessions.
+    /// `session.attach_all`: start receiving events for the whole server. Joins no session, so rexside
+    /// shows up in `session.list_clients` of the user's sessions only while it holds a close there to undo
+    /// (`RexCommands`).
     public func attachAll(scope: String = "all") async throws -> (sessions: [(SessionID, String)], seq: Int) {
         let r = try await callWithSeq("session.attach_all", ["event_scope": .string(scope)])
         let list = (r.payload["sessions"]?.array ?? []).compactMap { s -> (SessionID, String)? in
