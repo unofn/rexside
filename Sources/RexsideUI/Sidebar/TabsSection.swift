@@ -173,8 +173,8 @@ struct SessionHeader: View {
             .accessibilityValue(collapsed ? L("Collapsed", zh: "已收起") : L("Expanded", zh: "已展开"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { withAnimation(Theme.listAnimation) { model.toggleCollapsed(session: collapseID) } }
-            .accessibilityActions {
-                if let session { Button(L("New Tab", zh: "新建标签页")) { model.newTab(in: session) } }
+            .accessibilityChildren {
+                if let session { SessionMenu(model: model, session: session, label: title) }
             }
             if let session, model.tabsUI.confirming == .session(session) {
                 let count = model.monitor.session(session)?.windows.count ?? 0
