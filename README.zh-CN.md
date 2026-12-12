@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/icon.png" width="96" height="96" alt="rexside 图标" />
+  <img src="docs/assets/icon.png" width="96" height="96" alt="Rexside 图标" />
 </p>
 
-<h1 align="center">rexside</h1>
+<h1 align="center">Rexside</h1>
 
 <p align="center">
   <strong>给 macOS 上的 <a href="https://www.superlogical.com/rex">Rex</a> 配的原生贴边侧栏工作台：并行管理 Claude Code / Codex 等 coding agent、所有仓库的 git worktree 以及 GitHub PR / CI 状态。</strong>
@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/sidebar.png" width="300" alt="rexside 侧栏截图：仓库与 worktree、Git 和 PR/CI 状态、Claude Code 与 Codex 标签页" />
+  <img src="docs/assets/sidebar.png" width="300" alt="Rexside 侧栏截图：仓库与 worktree、Git 和 PR/CI 状态、Claude Code 与 Codex 标签页" />
 </p>
 
 ---
 
-**rexside** 贴在 [Rex](https://www.superlogical.com/rex) 窗口旁，用来替代 Rex 自带的侧栏（在 Rex 里关掉自带侧栏即可）。纯 **Swift 6 + SwiftUI** 编写，**零第三方依赖**，只连本机、不抢终端键盘焦点，外观自动跟随 Rex.app 主题。
+**Rexside** 贴在 [Rex](https://www.superlogical.com/rex) 窗口旁，用来替代 Rex 自带的侧栏（在 Rex 里关掉自带侧栏即可）。纯 **Swift 6 + SwiftUI** 编写，**零第三方依赖**，只连本机、不抢终端键盘焦点，外观自动跟随 Rex.app 主题。
 
 > 非官方伴生工具，与 Superlogical 无关联。
 
@@ -30,13 +30,13 @@
   - **置顶与悬停预览**：把关键 agent 置顶，悬停任意行即可查看 agent 最后说的话，无需切窗。
   - **一键在外部应用打开**：右键把任意 agent 所在的 worktree 直接开到 VS Code、Cursor、Finder 等应用里审阅改动。
 - **所有仓库与 worktree 的 Git / PR / CI 总览**：自动从 Rex 里打开的终端目录发现仓库和全部 worktree，零配置；实时显示未提交改动（`✎`）、领先/落后提交数（`↑`/`↓`）以及可点击打开的 GitHub PR 与 CI 状态（`✓` / `✕` / `⏱`）。
-- **PR 系统通知**：agent 通知仍由 Rex.app 负责，rexside 补齐 Rex 不知道的 PR 事件通知（CI 失败、已合并、已关闭）。
+- **PR 系统通知**：agent 通知仍由 Rex.app 负责，Rexside 补齐 Rex 不知道的 PR 事件通知（CI 失败、已合并、已关闭）。
 - **克制的原生贴边面板**：跟随 Rex 窗口移动与缩放，切到其他应用时自动隐藏，支持全屏 Rex，点击侧栏不抢终端焦点。
 - **中英文界面**：可在设置里随时切换。
 
 ### 明确不做的事
 
-rexside 只聚焦核心工作台：不画终端、不建也不删 git worktree、不改 Rex 配置（`init.lua`、hooks、设置都不碰）、没有云端服务与遥测。
+Rexside 只聚焦核心工作台：不画终端、不建也不删 git worktree、不改 Rex 配置（`init.lua`、hooks、设置都不碰）、没有云端服务与遥测。
 
 ## 环境要求
 
@@ -63,7 +63,7 @@ open /Applications/Rexside.app
 ```
 
 日常使用建议：
-- 关掉 Rex 自带的侧栏，让 rexside 贴在左侧（也可以在设置里切到右侧）。
+- 关掉 Rex 自带的侧栏，让 Rexside 贴在左侧（也可以在设置里切到右侧）。
 - 在 **系统设置 → 通用 → 登录项与扩展** 中添加 `Rexside` 实现开机自启。
 - 它是后台贴边应用（不在 Dock 和菜单栏占位置），只要 Rex.app 在前台就会自动出现。
 - 启动后自动连本机 Rex 服务器（`~/Library/Application Support/rex/server.sock`），配置与排障日志（`events.log`）存在 `~/Library/Application Support/rexside/`。

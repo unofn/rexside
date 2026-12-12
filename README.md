@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/icon.png" width="96" height="96" alt="rexside icon" />
+  <img src="docs/assets/icon.png" width="96" height="96" alt="Rexside icon" />
 </p>
 
-<h1 align="center">rexside</h1>
+<h1 align="center">Rexside</h1>
 
 <p align="center">
   <strong>A native macOS sidebar for <a href="https://www.superlogical.com/rex">Rex</a> to manage parallel coding agents (Claude Code, Codex, …), git worktrees, and GitHub PR / CI status.</strong>
@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/sidebar.png" width="300" alt="rexside sidebar showing repos, git worktrees, PR/CI status, and Claude Code / Codex tabs" />
+  <img src="docs/assets/sidebar.png" width="300" alt="Rexside sidebar showing repos, git worktrees, PR/CI status, and Claude Code / Codex tabs" />
 </p>
 
 ---
 
-**rexside** docks against the edge of your [Rex](https://www.superlogical.com/rex) terminal window and replaces Rex's built-in sidebar (which you turn off). Built in pure **Swift 6 + SwiftUI** with **zero third-party dependencies**, it stays local-only, never steals keyboard focus from your terminals, and follows Rex.app's theme.
+**Rexside** docks against the edge of your [Rex](https://www.superlogical.com/rex) terminal window and replaces Rex's built-in sidebar (which you turn off). Built in pure **Swift 6 + SwiftUI** with **zero third-party dependencies**, it stays local-only, never steals keyboard focus from your terminals, and follows Rex.app's theme.
 
 > Unofficial companion app for Rex, not affiliated with Superlogical.
 
@@ -30,13 +30,13 @@
   - **Pins & hover card**: Pin important agents to the top and hover any row to peek at the agent's last words without switching panes.
   - **One-click "Open in"**: Open any agent's worktree directly in VS Code, Cursor, Finder, or other editors to review changes.
 - **Live Git, worktree, PR & CI overview**: Automatically discovers every git repository and worktree open in Rex—zero configuration. Shows uncommitted changes (`✎`), ahead/behind commits (`↑`/`↓`), and clickable GitHub PR numbers with live CI status (`✓` / `✕` / `⏱`).
-- **PR notifications**: Rex.app handles agent notifications; rexside adds native macOS notifications for PR events Rex doesn't know about (CI failed, merged, closed).
+- **PR notifications**: Rex.app handles agent notifications; Rexside adds native macOS notifications for PR events Rex doesn't know about (CI failed, merged, closed).
 - **Non-intrusive native panel**: Tracks the Rex window as you move or resize it, hides automatically when Rex isn't in front, works over fullscreen Rex, and keeps keyboard focus in your terminal.
 - **English & Simplified Chinese**: Switchable anytime in Settings.
 
-### What rexside doesn't do
+### What Rexside doesn't do
 
-rexside keeps a tight scope: it never draws terminals, never creates or deletes git worktrees, never modifies Rex's configuration (`init.lua`, hooks, or settings), and has no telemetry or cloud backend.
+Rexside keeps a tight scope: it never draws terminals, never creates or deletes git worktrees, never modifies Rex's configuration (`init.lua`, hooks, or settings), and has no telemetry or cloud backend.
 
 ## Requirements
 
@@ -63,9 +63,9 @@ open /Applications/Rexside.app
 ```
 
 Tips for daily use:
-- Turn off Rex's built-in sidebar so rexside sits cleanly on the left edge (or switch sides in Settings).
+- Turn off Rex's built-in sidebar so Rexside sits cleanly on the left edge (or switch sides in Settings).
 - Add `Rexside` to **System Settings → General → Login Items** to launch automatically at login.
-- rexside is a background accessory app (no Dock or menu bar icon)—it appears automatically whenever Rex.app is in the foreground.
+- Rexside is a background accessory app (no Dock or menu bar icon)—it appears automatically whenever Rex.app is in the foreground.
 - Connects automatically to your local Rex server (`~/Library/Application Support/rex/server.sock`) and stores its own data and event log (`events.log`) in `~/Library/Application Support/rexside/`.
 
 ### Permissions

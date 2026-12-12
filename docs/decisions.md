@@ -239,12 +239,12 @@ agent 的等你、完成由 Rex.app 通知，rexside 不重复；rexside 只为 
 - **悬停提示改成浮层**：真机上证实，Rex 在前台时系统的悬停提示不显示（rexside 不是前台 app），所以名字以外的信息（最后说的话、目录、PR）放进像 Rex 那样的悬停详情浮层。之后给面板设了 `allowsToolTipsWhenApplicationIsInactive`（AppKit 默认只给前台 app 显示提示），Rex 在前台时这些提示也能出来：2026-12-10 在真屏幕上看到了眼睛按钮的「显示活动」。⊕ 的「新建标签页」、仓库行的路径等提示用的是同一个设置，没有逐个看。
 - **依赖的未写进文档的东西**加上：客户端动作名 `client.tab.mute`、`client.tab.unread`、`client.palette.toggle` 和它们的参数；偏好 `Workspace.programActivitySeen`；Rex 主窗口的辅助功能标识以 `session-` 开头（窗口跟随用它排除对话框和设置窗口）。
 
-## 10. 名字和标识（用户 2026-12-10）
+## 10. 名字和标识（用户 2026-12-10；2026-12-11 统一大小写并去掉侧栏顶部产品名）
 
-- 项目叫 rexside：贴在 Rex 旁边的侧栏。
-- 模块 `RexsideCore`、`RexsideUI`，可执行文件 `rexside`，app `Rexside.app`，调试脚本 `rexsidectl`，环境变量前缀 `REXSIDE_`，调试通知名 `dev.usefn.rexside.debug`。
-- bundle id `dev.usefn.rexside`。签名身份「rexside dev」，用 `scripts/make-signing-identity.sh` 建在主 checkout 的 `.scratch/signing/dev.keychain-db`（密码 `rexside`）。
-- 默认数据目录 `~/Library/Application Support/rexside`。
+- 产品展示名统一为 **Rexside**（首字母大写，对齐 Rex；用于应用名 `Rexside.app`、设置窗口标题、权限提示、README 与 GitHub 简介）；仓库名、可执行文件 `rexside`、调试脚本 `rexsidectl`、数据目录 `~/Library/Application Support/rexside` 与 bundle id `dev.usefn.rexside` 保持小写。
+- 模块 `RexsideCore`、`RexsideUI`，环境变量前缀 `REXSIDE_`，调试通知名 `dev.usefn.rexside.debug`。
+- 签名身份「rexside dev」，用 `scripts/make-signing-identity.sh` 建在主 checkout 的 `.scratch/signing/dev.keychain-db`（密码 `rexside`）。
+- 侧栏顶栏左上角不再显示产品名和常驻绿点，改为「全部 / 活动」（`Tabs` / `Activity`）分段切换器（未读红/蓝点挂在「活动」上），同时去掉右上角表意偏隐晦的眼睛图标；连接状态只在连接中或已断开时显示。
 
 ## 11. 界面双语（用户 2026-12-10）
 

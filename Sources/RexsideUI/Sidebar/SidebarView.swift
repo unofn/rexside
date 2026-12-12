@@ -135,13 +135,15 @@ public struct SidebarView: View {
                 WindowDragHandle().frame(width: 12, height: 18).onHoverAlways(cursor: .openHand) { _ in }
                     .help(L("Drag to move the sidebar", zh: "拖动侧栏"))
             }
-            Text("rexside").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
-            ConnectionDot(state: model.monitor.connectionState)
+            SidebarViewSwitcher(model: model)
+            if !model.monitor.connectionState.isConnected {
+                ConnectionDot(state: model.monitor.connectionState)
+            }
             Spacer(minLength: 4)
             TabsToolbar(model: model)
             DarkIconButton(symbol: "gearshape", help: L("Settings", zh: "设置")) { model.openSettings() }
         }
-        .padding(.leading, 16).padding(.trailing, 10)
+        .padding(.leading, 12).padding(.trailing, 10)
         // As tall as Rex's title bar, so the lists start level with Rex's own sidebar.
         .frame(height: 48)
     }

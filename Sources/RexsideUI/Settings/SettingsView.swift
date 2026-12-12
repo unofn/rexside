@@ -57,9 +57,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         super.init()
         window.identifier = NSUserInterfaceItemIdentifier("settings")
-        titleLoop = ObservationLoop(value: { L("rexside Settings", zh: "rexside 设置") }) { [weak window] in window?.title = $0 }
+        titleLoop = ObservationLoop(value: { L("Rexside Settings", zh: "Rexside 设置") }) { [weak window] in window?.title = $0 }
         titleLoop?.arm()
-        window.title = L("rexside Settings", zh: "rexside 设置")
+        window.title = L("Rexside Settings", zh: "Rexside 设置")
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentViewController = NSHostingController(rootView: SettingsView(store: store))

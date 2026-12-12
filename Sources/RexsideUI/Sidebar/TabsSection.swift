@@ -264,19 +264,79 @@ struct ActivityHeader: View {
 
 // MARK: - Toolbar
 
-/// Rex's sidebar toolbar: the eye (All Tabs ↔ Activity, a blue dot when something is unread), ⌘ (Rex's
-/// command palette), + (a new tab in the session Rex shows).
+/// Segmented All Tabs ↔ Activity switcher in the top-left of the sidebar; Activity carries a blue unread
+/// dot when any tab has an unread alert.
+struct SidebarViewSwitcher: View {
+    let model: UIModel
+    @Namespace private var thumb
+
+    var body: some View {
+        let view = model.settings.settings.sidebarView
+        let anyUnread = !RexLook.shared.unreadBlocks.isEmpty && model.monitor.tabs.contains { model.isUnread($0) }
+        HStack(spacing: 2) {
+            segment(title: L("Tabs", zh: "全部"), help: L("Show All Tabs", zh: "显示所有标签页"),
+                    selected: view == .allTabs, badge: nil) {
+                withAnimation(Theme.listAnimation) { model.setSidebarView(.allTabs) }
+            }
+            segment(title: L("Activity", zh: "活动"), help: L("Show Activity", zh: "显示活动"),
+                    selected: view == .activity, badge: anyUnread ? TabLook.unread : nil) {
+                withAnimation(Theme.listAnimation) { model.setSidebarView(.activity) }
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Theme.text.opacity(Theme.isDark ? 0.06 : 0.05)))
+    }
+
+    private func segment(title: String, help: String, selected: Bool, badge: Color?,
+                         action: @escaping () -> Void) -> some View {
+        SwitcherSegment(title: title, help: help, selected: selected, badge: badge, thumb: thumb, action: action)
+    }
+}
+
+private struct SwitcherSegment: View {
+    let title: String
+    let help: String
+    let selected: Bool
+    let badge: Color?
+    let thumb: Namespace.ID
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(title).font(.system(size: 12, weight: selected ? .semibold : .medium))
+                if let badge {
+                    Circle().fill(badge).frame(width: 5.5, height: 5.5)
+                }
+            }
+            .foregroundStyle(selected || hovering ? Theme.text : Theme.secondary)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background {
+                if selected {
+                    Capsule().fill(Theme.selected)
+                        .matchedGeometryEffect(id: "view-thumb", in: thumb)
+                } else if hovering {
+                    Capsule().fill(Theme.hover)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .onHoverAlways { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .help(help)
+        .accessibilityLabel(help)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Rex's sidebar toolbar actions: ⌘ (Rex's command palette) and + (a new tab in the session Rex shows).
 struct TabsToolbar: View {
     let model: UIModel
 
     var body: some View {
-        let activity = model.settings.settings.sidebarView == .activity
-        let anyUnread = !RexLook.shared.unreadBlocks.isEmpty && model.monitor.tabs.contains { model.isUnread($0) }
         HStack(spacing: 2) {
-            let eyeHelp = activity ? L("Show All Tabs", zh: "显示所有标签页") : L("Show Activity", zh: "显示活动")
-            ToolbarIconButton(symbol: "eye", help: eyeHelp, active: activity, badge: anyUnread ? TabLook.unread : nil) {
-                withAnimation(Theme.listAnimation) { model.setSidebarView(activity ? .allTabs : .activity) }
-            }
             ToolbarIconButton(symbol: "command", help: L("Rex Command Palette", zh: "Rex 命令面板")) { model.run(.showCommandPalette) }
             ToolbarIconButton(symbol: "plus", help: L("New Tab", zh: "新建标签页")) { model.newTabInFocusedSession() }
         }
