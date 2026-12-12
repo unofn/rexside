@@ -1,104 +1,94 @@
-# rexside
+<p align="center">
+  <img src="docs/assets/icon.png" width="96" height="96" alt="rexside 图标" />
+</p>
 
-[English](README.md)
+<h1 align="center">rexside</h1>
 
-rexside 是贴在 Rex 窗口左边的侧栏，用来替代 Rex 自带的侧栏（关掉 Rex 的那个）：
+<p align="center">
+  <strong>给 macOS 上的 <a href="https://www.superlogical.com/rex">Rex</a> 配的原生贴边侧栏工作台：并行管理 Claude Code / Codex 等 coding agent、所有仓库的 git worktree 以及 GitHub PR / CI 状态。</strong>
+</p>
 
-- Rex 侧栏的复刻：每个会话、每个标签页，名字、状态、未读和 Rex 一样；All Tabs 和 Activity 两个视图；点一下跳过去；新建、关闭、重命名、移动标签页和会话，标记未读，⌘ 打开 Rex 的命令面板；
-- 再加上 rexside 自己的：血缘（agent 开出来的标签页缩进在它下面，Activity 里标「← 父 agent」）、置顶、悬停详情浮层、在应用中打开；
-- 所有仓库的所有 worktree：Git、PR 和 CI 状态，哪个 worktree 里有 agent 在干活；
-- 在应用中打开 worktree（Finder、VS Code、终端等）；看 agent 的改动就开到 VS Code 里，用它的源代码管理视图。
+<p align="center">
+  <a href="README.md">English</a> · 简体中文
+</p>
 
-rexside 不画终端，不建也不删 worktree，不改 Rex 的配置；对 Rex 的修改只按明确的会话、标签页 ID 做；外观跟着 Rex.app 的主题走。agent 的通知由 Rex.app 发，rexside 只为 Rex 不知道的 PR 事件（CI 失败、合并、关闭）发通知。
+<p align="center">
+  <img src="docs/assets/sidebar.png" width="300" alt="rexside 侧栏截图：仓库与 worktree、Git 和 PR/CI 状态、Claude Code 与 Codex 标签页" />
+</p>
 
-rexside 是非官方的配套工具，和 Superlogical 没有关系。
+---
 
-需求见 `docs/requirements.md`，设计决定见 `docs/decisions.md`。
+**rexside** 贴在 [Rex](https://www.superlogical.com/rex) 窗口旁，用来替代 Rex 自带的侧栏（在 Rex 里关掉自带侧栏即可）。纯 **Swift 6 + SwiftUI** 编写，**零第三方依赖**，只连本机、不抢终端键盘焦点，外观自动跟随 Rex.app 主题。
 
-## 环境
+> 非官方伴生工具，与 Superlogical 无关联。
 
-- macOS 27，Apple Silicon
+## 核心功能
+
+- **完整复刻 Rex 侧栏**：所有会话与标签页的名字、agent 状态和未读标记与 Rex 一致；支持全部标签页 / 活动视图、点击跳转、新建、关闭（带撤销）、行内重命名、拖拽排序、静音、标记未读、打开 Rex 命令面板。
+- **为并行 coding agent 增强**：
+  - **Agent 血缘**：由某个 agent 派生出来的子会话或标签页自动缩进在父级下面（活动视图标出 `← 父级`）。
+  - **置顶与悬停预览**：把关键 agent 置顶，悬停任意行即可查看 agent 最后说的话，无需切窗。
+  - **一键在外部应用打开**：右键把任意 agent 所在的 worktree 直接开到 VS Code、Cursor、Finder 等应用里审阅改动。
+- **所有仓库与 worktree 的 Git / PR / CI 总览**：自动从 Rex 里打开的终端目录发现仓库和全部 worktree，零配置；实时显示未提交改动（`✎`）、领先/落后提交数（`↑`/`↓`）以及可点击打开的 GitHub PR 与 CI 状态（`✓` / `✕` / `⏱`）。
+- **PR 系统通知**：agent 通知仍由 Rex.app 负责，rexside 补齐 Rex 不知道的 PR 事件通知（CI 失败、已合并、已关闭）。
+- **克制的原生贴边面板**：跟随 Rex 窗口移动与缩放，切到其他应用时自动隐藏，支持全屏 Rex，点击侧栏不抢终端焦点。
+- **中英文界面**：可在设置里随时切换。
+
+### 明确不做的事
+
+rexside 只聚焦核心工作台：不画终端、不建也不删 git worktree、不改 Rex 配置（`init.lua`、hooks、设置都不碰）、没有云端服务与遥测。
+
+## 环境要求
+
+- Apple Silicon Mac，macOS 27
 - Xcode 27（Swift 6.4）
-- Rex.app 1.0.1 或更新（API revision 31）
-- 可选：`gh`（显示 PR 和 CI），已 `gh auth login`
+- [Rex.app](https://www.superlogical.com/rex) 1.0.1 或更高版本（API revision 31）
+- 可选：已登录的 [`gh`](https://cli.github.com) CLI（用于读取 GitHub PR 和 CI 状态）
 
-## 构建
+## 构建与安装
+
+```sh
+git clone https://github.com/unofn/rexside.git
+cd rexside
+
+# 首次运行：生成本机自签名证书，确保重新打包后辅助功能权限不会失效
+scripts/make-signing-identity.sh
+
+# 构建 release 应用包 -> build/Rexside.app
+scripts/build-app.sh release
+
+# 安装到 /Applications（建议移动而非复制，避免系统重复登记同一个 bundle id）
+mv build/Rexside.app /Applications/Rexside.app
+open /Applications/Rexside.app
+```
+
+日常使用建议：
+- 关掉 Rex 自带的侧栏，让 rexside 贴在左侧（也可以在设置里切到右侧）。
+- 在 **系统设置 → 通用 → 登录项与扩展** 中添加 `Rexside` 实现开机自启。
+- 它是后台贴边应用（不在 Dock 和菜单栏占位置），只要 Rex.app 在前台就会自动出现。
+- 启动后自动连本机 Rex 服务器（`~/Library/Application Support/rex/server.sock`），配置与排障日志（`events.log`）存在 `~/Library/Application Support/rexside/`。
+
+### 系统权限
+
+在 **系统设置 → 隐私与安全性** 中手动授予：
+
+| 权限 | 用途 | 不授予时 |
+|---|---|---|
+| **辅助功能** | 跟随 Rex 窗口移动和缩放 | 退化为记住位置的浮动面板 |
+| **通知** | PR 状态变化通知（CI 失败、合并、关闭） | 无 PR 通知（agent 通知仍由 Rex.app 发出） |
+
+如果辅助功能授权过期或异常，可执行 `tccutil reset Accessibility dev.usefn.rexside` 后重新勾选。
+
+## 开发与测试
 
 ```sh
 swift build                         # 编译
-swift test                          # 单元测试和集成测试（集成测试会在 .scratch/ 里起独立的 Rex 服务器）
-scripts/make-signing-identity.sh    # 只要一次：建自签名身份
-scripts/build-app.sh                # 打包成 build/Rexside.app（debug）
-scripts/build-app.sh release        # release 版
+swift test                          # 单元与集成测试（在 .scratch/ 下起独立 Rex 服务器）
+scripts/make-icon.sh                # 从 scripts/make-icon.swift 重新生成 packaging/AppIcon.icns
 ```
 
-`build-app.sh` 用固定的自签名身份「rexside dev」签名（`make-signing-identity.sh` 建的，钥匙串在主 checkout 的
-`.scratch/signing/dev.keychain-db`，不进钥匙串搜索列表），这样重新编译后辅助功能权限不会丢。找不到钥匙串时退回 ad-hoc 签名，此时每次重新编译都要重新授权辅助功能。
+完整需求与设计记录见 [docs/requirements.md](docs/requirements.md) 和 [docs/decisions.md](docs/decisions.md)。
 
-## 运行
-
-正式使用：
-
-```sh
-open build/Rexside.app
-```
-
-它连接本机 Rex 服务器（`~/Library/Application Support/rex/server.sock`），数据放在
-`~/Library/Application Support/rexside/`（`settings.json`、`lineage.json`）。
-
-- 侧栏只在 Rex.app 或 rexside 在前台时显示，默认贴在 Rex 窗口左边。
-- 仓库不用配置：Rex 里有终端开在某个 git 仓库（或它的 worktree）里，这个仓库就出现在侧栏上。
-- 通知：agent 等你、完成时的系统通知由 Rex.app 自己发，在 Rex.app 的设置里调；rexside 只在 PR 的 CI 变失败、PR 被合并或关闭时发（要装 gh 并登录）。
-- 设置窗口在侧栏的齿轮按钮里：界面语言（跟随系统、English、简体中文）、侧栏贴哪边、让不让 Rex 窗口让位。
-- 排查用的本地事件日志：`<数据目录>/events.log`（跳转、侧栏显示隐藏、跟随落点），只在本机，约 1 MiB 后重写。
-
-边改边看（改了 `Sources/` 自动重新打包、重启；连你的 Rex 服务器只读，数据在 `.scratch/data-live`）：
-
-```sh
-scripts/dev-watch.sh
-scripts/rexsidectl live snapshot "$PWD/.scratch/shots/live" v1   # 进程内截图，侧栏隐藏时也能截
-```
-
-开发运行（不碰真实的 Rex 服务器和数据）：
-
-```sh
-scripts/rex-server.sh dev start                # 独立 Rex 服务器，socket 在 .scratch/rex-dev.sock
-scripts/build-app.sh
-HEADLESS=0 scripts/dev-run.sh dev              # 指向 .scratch 的服务器和数据目录；HEADLESS=0 才在屏幕上显示
-scripts/rex-server.sh dev rex new demo -c /tmp -- python3 "$PWD/scripts/fake-agent.py" cycle
-scripts/rexsidectl dev snapshot "$PWD/.scratch/shots" demo   # 进程内截图
-scripts/rexsidectl dev quit
-scripts/rex-server.sh dev stop
-```
-
-可用的环境变量见 `docs/decisions.md` 第 7 节。
-
-## 需要授予的权限
-
-都在「系统设置 → 隐私与安全性」里手动授予，rexside 不会用脚本改权限。
-
-| 权限 | 用途 | 没有时 |
-|---|---|---|
-| 辅助功能 | 侧栏跟随 Rex 窗口（读窗口位置变化、监听鼠标拖动） | 侧栏变成普通浮动面板，记住自己的位置 |
-| 通知 | PR 事件 | 收不到 PR 通知 |
-
-不需要屏幕录制权限：读 Rex 窗口位置用的是窗口列表信息，截图用的是进程内渲染。
-
-改签名身份或第一次授权后如果跟随不生效，可以只清掉 rexside 自己的旧授权再重新授予：
-`tccutil reset Accessibility dev.usefn.rexside`。
-
-## 目录
-
-```
-Sources/RexsideCore   共享模型、协议、设置、界面语言、血缘记录
-Sources/RexKit        Rex 控制连接、状态模型、标题和血缘、跳转、标签页和会话的操作
-Sources/GitKit        git、所有 worktree 的总览、PR/CI
-Sources/RexsideUI     侧栏、设置
-Sources/rexside       入口
-scripts/              打包、开发运行、独立 Rex 服务器、假 agent、假 gh
-packaging/            app 图标（AppIcon.icns，改图后用 scripts/make-icon.sh 重新生成）
-```
-
-## 许可证
+## 协议
 
 [Apache-2.0](LICENSE)
