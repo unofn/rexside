@@ -1,0 +1,140 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release (Apple Silicon)
+    runs-on: xcode-27
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests
+        run: swift test --skip IntegrationTests
+
+      - name: Import Apple Developer signing certificate (optional)
+        id: sign
+        env:
+          P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$IDENTITY" ]; then
+            echo "No Developer ID secrets configured; using ad-hoc signing."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/release-signing.keychain-db"
+          KEYCHAIN_PASS="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build release app bundle
+        env:
+          REXSIDE_VERSION: ${{ steps.version.outputs.version }}
+          REXSIDE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          scripts/build-app.sh release
+          codesign --verify --deep --strict --verbose=2 build/Rexside.app
+
+      - name: Notarize app bundle (optional)
+        id: notarize
+        env:
+          SIGNED: ${{ steps.sign.outputs.signed }}
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: |
+          if [ "$SIGNED" != "true" ] || [ -z "$NOTARY_KEY" ] || [ -z "$NOTARY_KEY_ID" ] || [ -z "$NOTARY_ISSUER" ]; then
+            echo "Skipping notarization."
+            echo "notarized=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          ditto -c -k --sequesterRsrc --keepParent build/Rexside.app "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+            --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER" \
+            --wait
+          xcrun stapler staple build/Rexside.app
+          echo "notarized=true" >> "$GITHUB_OUTPUT"
+
+      - name: Package zip and checksum
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir -p dist
+          ARCHIVE="dist/Rexside-${TAG}-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/Rexside.app "$ARCHIVE"
+          (cd dist && shasum -a 256 "Rexside-${TAG}-arm64.zip" > "Rexside-${TAG}-arm64.zip.sha256")
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NOTARIZED: ${{ steps.notarize.outputs.notarized }}
+        run: |
+          ARCHIVE="dist/Rexside-${TAG}-arm64.zip"
+          CHECKSUM="dist/Rexside-${TAG}-arm64.zip.sha256"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          if [ "$NOTARIZED" = "true" ]; then
+            cat > "$NOTES_FILE" <<EOF
+          ### Install
+          1. Download \`Rexside-${TAG}-arm64.zip\` and unzip it.
+          2. Move \`Rexside.app\` into \`/Applications/\` and open it.
+          EOF
+          else
+            cat > "$NOTES_FILE" <<EOF
+          ### Install
+          1. Download \`Rexside-${TAG}-arm64.zip\` and unzip it.
+          2. Move \`Rexside.app\` into \`/Applications/\`.
+          3. This build is ad-hoc signed (not notarized with an Apple Developer ID). Clear the quarantine flag once before opening:
+             \`\`\`sh
+             xattr -dr com.apple.quarantine /Applications/Rexside.app
+             open /Applications/Rexside.app
+             \`\`\`
+          EOF
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARCHIVE" "$CHECKSUM" --clobber
+          else
+            gh release create "$TAG" "$ARCHIVE" "$CHECKSUM" \
+              --target "$GITHUB_SHA" \
+              --title "Rexside ${TAG}" \
+              --generate-notes \
+              --notes-file "$NOTES_FILE"
+          fi

@@ -9,6 +9,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/unofn/rexside/actions/workflows/ci.yml"><img src="https://github.com/unofn/rexside/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/unofn/rexside/releases"><img src="https://img.shields.io/github/v/release/unofn/rexside?include_prereleases" alt="Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License" /></a>
+</p>
+
+<p align="center">
   English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 

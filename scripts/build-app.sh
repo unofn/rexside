@@ -27,7 +27,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/rexside"
 cp "$ROOT/packaging/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
-VERSION="0.1.0"
+VERSION="${REXSIDE_VERSION:-0.1.0}"
 BUILD="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,7 +47,9 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </dict></plist>
 EOF
 
-if [ -f "$KEYCHAIN" ]; then
+if [ -n "${REXSIDE_SIGNING_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp -s "$REXSIDE_SIGNING_IDENTITY" "$APP"
+elif [ -f "$KEYCHAIN" ]; then
   security unlock-keychain -p rexside "$KEYCHAIN"
   codesign --force --keychain "$KEYCHAIN" -s "$IDENTITY" "$APP"
   codesign -d -r- "$APP" 2>&1 | grep designated || true
