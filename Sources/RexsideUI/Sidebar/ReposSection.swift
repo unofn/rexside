@@ -39,12 +39,6 @@ struct RepoLine: View {
 
     private var main: WorktreeEntry? { repo.worktrees.first(where: \.isMain) }
 
-    /// Why PRs couldn't be read for this repo (gh failed for its branches), nil when they could.
-    private var prFailure: String? {
-        for w in repo.worktrees { if case .failed(let m) = w.pr { return m } }
-        return nil
-    }
-
     var body: some View {
         HStack(spacing: 8) {
             NewSessionIcon(model: model, shown: hovering || model.tabsUI.forcedHover == repo.path,
@@ -62,18 +56,9 @@ struct RepoLine: View {
                         .transition(.opacity)
                 }
                 Spacer(minLength: 6)
-                if repo.error == nil, let main {
-                    if let why = prFailure {
-                        Text("PR").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.blocked.opacity(0.9))
-                            .padding(.horizontal, 3).padding(.vertical, 1)
-                            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(Theme.blocked.opacity(0.5)))
-                            .help(L("Couldn't read this repo's PRs (retrying automatically): \(why)",
-                                    zh: "读不到这个仓库的 PR（会自动重试）：\(why)"))
-                    }
-                    if let b = main.branch {
-                        Text(b).font(Theme.metaFont).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
-                            .frame(maxWidth: 90, alignment: .trailing)
-                    }
+                if repo.error == nil, let b = main?.branch {
+                    Text(b).font(Theme.metaFont).foregroundStyle(Theme.tertiary).lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: 90, alignment: .trailing)
                 }
             }
             if let error = repo.error {

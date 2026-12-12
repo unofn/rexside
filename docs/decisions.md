@@ -68,7 +68,7 @@ rexside 只做 Rex 做不到的事，Rex 能做的就不做。按这条，用户
 - **只读用户的仓库**：仓库区、Git 状态、PR 都只读（`GIT_OPTIONAL_LOCKS=0`，不 fetch）。建 worktree、删 worktree、跑初始化脚本随新建任务和清理一起删了。
 - **仓库从哪来**：Rex 里每个终端的工作目录解析到所在仓库的主 checkout（`rev-parse --show-toplevel --git-common-dir`），再列出这个仓库所有 worktree。最后一个在这个仓库里的终端离开时，仓库从侧栏消失。
 - **文件监听**：每个仓库两路 FSEvents：所有 checkout 的目录级事件（归到最深的 checkout，`git check-ignore` 忽略的不算），和 git 公共目录的文件级事件（`index` 只刷新那个 checkout，`HEAD` 重列，`refs/heads/x` 刷新用到 x 的 checkout，`objects`、`logs`、锁文件等忽略）。所有 git 调用都带 `GIT_OPTIONAL_LOCKS=0`，最多同时 4 个。
-- **PR**：每个仓库两次 `gh pr list`（open 带检查、全部状态不带，见 8），按分支名对上 worktree：有开着的取开着的，否则取最近更新的；陌生人 fork 的同名分支不算。所有仓库共用一个队列，一次只跑一个 gh，每个仓库 60 秒一轮，有 worktree 的分支上有 CI 在跑时 15 秒，push 后马上查一次。没 PR 算 `noPullRequest`，没有远程、远程不在 GitHub 上也算没 PR；gh 缺失、没登录、出错算 `failed`，侧栏在仓库那一行显示橙色「PR」，悬停看原因。开发时的 `dev-watch.sh` 默认不跑 gh，要看真 PR 得显式给 `REXSIDE_GH`。`scripts/fake-gh` 按 `FAKE_GH_SCENARIO` 或 `FAKE_GH_FIXTURE` 返回固定 JSON，URL 指向 `github.invalid`。
+- **PR**：每个仓库两次 `gh pr list`（open 带检查、全部状态不带，见 8），按分支名对上 worktree：有开着的取开着的，否则取最近更新的；陌生人 fork 的同名分支不算。所有仓库共用一个队列，一次只跑一个 gh，每个仓库 60 秒一轮，有 worktree 的分支上有 CI 在跑时 15 秒，push 后马上查一次。没 PR 算 `noPullRequest`，没有远程、远程不在 GitHub 上也算没 PR；gh 缺失、没登录、出错算 `failed`，侧栏不显示错误标记（原仓库行上的橙色「PR」标记在 2026-12-11 按用户要求去掉），只继续按轮询重试。开发时的 `dev-watch.sh` 默认不跑 gh，要看真 PR 得显式给 `REXSIDE_GH`。`scripts/fake-gh` 按 `FAKE_GH_SCENARIO` 或 `FAKE_GH_FIXTURE` 返回固定 JSON，URL 指向 `github.invalid`。
 
 ## 3b. 界面层的决定
 
